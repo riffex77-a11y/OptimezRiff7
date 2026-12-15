@@ -1,0 +1,38 @@
+name: Build OptimezRiff APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rapikan struktur proyek
+        run: |
+          mkdir -p app/src/main/java/com/optimezriff/app app/src/main/assets app/src/main/res/drawable
+          [ -f MainActivity.java ] && mv MainActivity.java app/src/main/java/com/optimezriff/app/
+          [ -f OverlayService.java ] && mv OverlayService.java app/src/main/java/com/optimezriff/app/
+          [ -f AndroidManifest.xml ] && mv AndroidManifest.xml app/src/main/
+          [ -f ic_launcher.xml ] && mv ic_launcher.xml app/src/main/res/drawable/
+          [ -f index.html ] && cp index.html app/src/main/assets/index.html
+          for f in build*.gradle; do
+            if [ -f "$f" ] && grep -q "namespace" "$f"; then mv "$f" app/build.gradle; fi
+          done
+          if [ ! -f build.gradle ]; then
+            for f in build*.gradle; do [ -f "$f" ] && mv "$f" build.gradle; done
+          fi
+          find . -path ./.git -prune -o -type f -name "*.gradle" -print
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.7
+      - name: Build APK
+        run: gradle assembleDebug --no-daemon
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OptimezRiff-APK
+          path: app/build/outputs/apk/debug/app-debug.apk
